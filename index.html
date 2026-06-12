@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Itinerario Europa · mapa y linea de tiempo</title>
+<style>
+:root{
+  --accent:#c8973b;
+  --color-background-primary:#ffffff;
+  --color-background-secondary:#f4f2ec;
+  --color-background-tertiary:#efece4;
+  --color-text-primary:#1a1a18;
+  --color-text-secondary:#6b6a64;
+  --color-border-tertiary:rgba(0,0,0,0.12);
+  --color-border-secondary:rgba(0,0,0,0.22);
+  --border-radius-md:8px;
+  --border-radius-lg:12px;
+  --font-sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --color-background-primary:#1c1c1a;
+    --color-background-secondary:#232321;
+    --color-background-tertiary:#161614;
+    --color-text-primary:#ecebe4;
+    --color-text-secondary:#a8a69c;
+    --color-border-tertiary:rgba(255,255,255,0.14);
+    --color-border-secondary:rgba(255,255,255,0.24);
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--color-background-tertiary);color:var(--color-text-primary);font-family:var(--font-sans);line-height:1.6;}
+.wrap{max-width:720px;margin:0 auto;padding:28px 18px 48px;}
+header{margin-bottom:18px;}
+header h1{font-size:22px;font-weight:500;margin:0;}
+header p{font-size:14px;color:var(--color-text-secondary);margin:4px 0 0;}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0;}
+@keyframes pulsering{0%{transform:scale(.55);opacity:.7}100%{transform:scale(2.5);opacity:0}}
+.pulse-ring{transform-box:fill-box;transform-origin:center;animation:pulsering 1.8s ease-out infinite}
+#eu-map svg{display:block}
+button{font:inherit;color:var(--color-text-primary);background:transparent;border:0.5px solid var(--color-border-secondary);border-radius:var(--border-radius-md);height:38px;min-width:40px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0 10px;}
+button:hover{background:var(--color-background-secondary);}
+button:active{transform:scale(.97);}
+input[type=range]{-webkit-appearance:none;appearance:none;height:18px;background:transparent;cursor:pointer;}
+input[type=range]::-webkit-slider-runnable-track{height:4px;background:var(--color-border-secondary);border-radius:2px;}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:18px;height:18px;border-radius:50%;background:var(--accent);margin-top:-7px;border:2px solid var(--color-background-primary);}
+input[type=range]::-moz-range-track{height:4px;background:var(--color-border-secondary);border-radius:2px;}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border:2px solid var(--color-background-primary);border-radius:50%;background:var(--accent);}
+</style>
+</head>
+<body>
+<main class="wrap">
+<header>
+  <h1>Itinerario Europa</h1>
+  <p>15 de junio al 14 de julio · 30 días · Núremberg, París, Ámsterdam, Venecia, Florencia, Roma, Sevilla, Viena, Praga · Ángeles se une en Alemania, París y el cierre</p>
+</header>
+
+<h2 class="sr-only">Mapa interactivo del viaje con linea de tiempo. Un punto dorado muestra en que ciudad estaras cada dia y los lugares a visitar.</h2>
+
+<div id="eu-map" style="position:relative;width:100%;background:var(--color-background-secondary);border-radius:var(--border-radius-lg);border:0.5px solid var(--color-border-tertiary);overflow:hidden;">
+  <div id="zoom-ctrl" style="position:absolute;top:8px;right:8px;z-index:2;display:flex;flex-direction:column;gap:5px;">
+    <button id="z-in" aria-label="Acercar" style="width:32px;min-width:32px;height:32px;padding:0;background:var(--color-background-primary);">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="6" x2="12" y2="18"></line><line x1="6" y1="12" x2="18" y2="12"></line></svg>
+    </button>
+    <button id="z-out" aria-label="Alejar" style="width:32px;min-width:32px;height:32px;padding:0;background:var(--color-background-primary);">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="12" x2="18" y2="12"></line></svg>
+    </button>
+    <button id="z-reset" aria-label="Restablecer zoom" style="width:32px;min-width:32px;height:32px;padding:0;background:var(--color-background-primary);">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 1 3 6.7"></path><polyline points="3 21 3 15 9 15"></polyline></svg>
+    </button>
+  </div>
+</div>
+
+<div style="display:flex;align-items:center;gap:8px;margin:14px 0 8px;">
+  <button id="btn-prev" aria-label="Dia anterior"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15,6 9,12 15,18"></polyline></svg></button>
+  <button id="btn-play" aria-label="Reproducir"></button>
+  <button id="btn-next" aria-label="Dia siguiente"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9,6 15,12 9,18"></polyline></svg></button>
+  <input id="slider" type="range" min="0" max="29" step="1" value="0" style="flex:1;" aria-label="Linea de tiempo de dias"/>
+  <span id="d-counter" style="font-size:13px;color:var(--color-text-secondary);min-width:82px;text-align:right;">Día 1 de 30</span>
+</div>
+
+<div id="ticks" style="display:flex;align-items:flex-end;gap:2px;margin-bottom:16px;height:14px;"></div>
+
+<div style="background:var(--color-background-primary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-lg);padding:16px 20px;">
+  <div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+    <div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap;">
+      <span id="d-dot" style="width:11px;height:11px;border-radius:50%;background:#534ab7;display:inline-block;"></span>
+      <span id="d-city" style="font-size:18px;font-weight:500;">Núremberg</span>
+      <span id="d-country" style="font-size:13px;color:var(--color-text-secondary);">Alemania</span>
+      <span id="d-who" style="font-size:11px;padding:2px 8px;border-radius:999px;font-weight:500;"></span>
+    </div>
+    <span id="d-date" style="font-size:13px;color:var(--color-text-secondary);">15 jun · Lunes</span>
+  </div>
+  <div id="d-move" style="display:none;font-size:12px;color:var(--color-text-secondary);margin:8px 0 0;"></div>
+  <div id="d-items" style="margin-top:12px;display:flex;flex-direction:column;gap:9px;"></div>
+  <div id="d-meta" style="margin-top:12px;display:flex;flex-direction:column;gap:8px;"></div>
+</div>
+
+<div id="legend" style="display:flex;flex-wrap:wrap;gap:8px 10px;margin-top:14px;"></div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<script>
+(function(){
+var root = getComputedStyle(document.documentElement);
+var gold = (root.getPropertyValue('--accent') || '#c8973b').trim();
+var isDark = matchMedia('(prefers-color-scheme: dark)').matches;
+
+var landFill = isDark ? '#23231f' : '#e7e4db';
+var visitFill = isDark ? '#33303b' : '#dcd6e6';
+var landStroke = isDark ? '#34342e' : '#faf8f3';
+var routeFaint = isDark ? '#54544c' : '#c7c2b4';
+var labelFill = isDark ? '#d9d6cc' : '#3a3a36';
+var halo = isDark ? '#15150f' : '#ffffff';
+
+var cities = {
+ nbg:{name:'Núremberg',country:'Alemania',lon:11.08,lat:49.45,color:'#534ab7',dx:8,anchor:'start',dy:-7},
+ par:{name:'París',country:'Francia',lon:2.35,lat:48.86,color:'#378add',dx:-8,anchor:'end',dy:3.5},
+ ams:{name:'Ámsterdam',country:'Países Bajos',lon:4.90,lat:52.37,color:'#1d9e75',dx:8,anchor:'start',dy:-6},
+ ven:{name:'Venecia',country:'Italia',lon:12.34,lat:45.44,color:'#2aa9b5',dx:8,anchor:'start',dy:-6},
+ flo:{name:'Florencia',country:'Italia',lon:11.26,lat:43.77,color:'#c98a2b',dx:-8,anchor:'end',dy:3.5},
+ rom:{name:'Roma',country:'Italia',lon:12.50,lat:41.90,color:'#d85a30',dx:8,anchor:'start',dy:4},
+ sev:{name:'Sevilla',country:'España',lon:-5.98,lat:37.39,color:'#ba7517',dx:8,anchor:'start',dy:3.5},
+ vie:{name:'Viena',country:'Austria',lon:16.37,lat:48.21,color:'#d4537e',dx:8,anchor:'start',dy:3.5},
+ pra:{name:'Praga',country:'Chequia',lon:14.42,lat:50.08,color:'#8a6fd0',dx:8,anchor:'start',dy:-7}
+};
+var spots = {
+ bam:{name:'Bamberg',base:'nbg',lon:10.89,lat:49.89,opt:false},
+ wur:{name:'Wúrzburg',base:'nbg',lon:9.93,lat:49.79,opt:false},
+ mun:{name:'Múnich',base:'nbg',lon:11.58,lat:48.14,opt:true},
+ cor:{name:'Córdoba',base:'sev',lon:-4.78,lat:37.88,opt:true},
+ pisa:{name:'Pisa',base:'flo',lon:10.40,lat:43.72,opt:true},
+ bru:{name:'Brujas',base:'ams',lon:3.22,lat:51.21,opt:true}
+};
+var stops = ['nbg','par','ams','ven','flo','rom','sev','vie','pra','nbg'];
+var arrivals = [[0,0],[3,1],[7,2],[8,3],[10,4],[11,5],[13,6],[20,7],[22,8],[23,9]];
+
+var days = [
+ {date:'15 jun',wd:'Lunes',city:'nbg',sis:true,items:[
+   {t:'13:40',d:'~1h',p:'Llegada a Núremberg. Te recibe Ángeles, traslado y dejar maletas en casa.'},
+   {t:'15:20',d:'~2h',p:'Paseo por el lago detrás de la Hochschule de Ángeles, para estirar las piernas.'},
+   {t:'17:30',d:'~1h',p:'Döner o kebab, la primera comida rápida y rica del viaje.'},
+   {t:'Tarde',d:'~2h',p:'Castillo Kaiserburg y el puente, vistas del casco viejo.'},
+   {t:'Noche',d:'~1h30',p:'Cena y dormir temprano para cortar el jet lag.'}],
+  tip:'Día suave a propósito. Nada exigente el primer día.',
+  cost:'Día casi sin gasto, comida local barata.'},
+
+ {date:'16 jun',wd:'Martes',city:'nbg',sis:true,spot:'bam',items:[
+   {t:'10:45',d:'~1h45',p:'Free tour de Civitatis por el casco antiguo (Ángeles tiene clases en la mañana).'},
+   {t:'Mediodía',d:'~1h',p:'Almuerzo y encuentro con Ángeles en su universidad.'},
+   {t:'14:40',d:'~1h',p:'Tren a Bamberg, pueblo UNESCO a orillas del río.'},
+   {t:'Tarde',d:'~3h',p:'Catedral, el Antiguo Ayuntamiento sobre el agua, el jardín y la rosaleda de la Residencia.'},
+   {t:'Noche',d:'~1h',p:'Regreso en tren a Núremberg.'}],
+  book:'Free tour Civitatis: reservar online, es gratis con propina.',
+  eat:'La Rauchbier, la cerveza ahumada típica de Bamberg.',
+  cost:'Tren a Bamberg ~12-15 €/p ida y vuelta.'},
+
+ {date:'17 jun',wd:'Miércoles',city:'nbg',sis:true,spot:'wur',items:[
+   {t:'10:00',d:'~2h',p:'Memorial de los Juicios de Núremberg, la Sala 600 y su museo.'},
+   {t:'Mediodía',d:'~1h',p:'Recoger a Ángeles (clase 11:30-13:30) y salir hacia Wúrzburg.'},
+   {t:'Tarde',d:'~3h',p:'Residencia de Wúrzburg (palacio barroco UNESCO), su jardín y la iglesia de la corte.'},
+   {t:'Noche',d:'~1h30',p:'Regreso a Núremberg. Armar equipaje de mano, dejar la maleta grande en casa.'}],
+  book:'Residencia de Wúrzburg ~9 €/p. El fresco de Tiepolo en la escalera vale el viaje.',
+  tip:'Desde mañana viajan livianos. La maleta grande se queda con Ángeles hasta el regreso.',
+  cost:'Tren a Wúrzburg ~20 €/p ida y vuelta.'},
+
+ {date:'18 jun',wd:'Jueves',city:'par',sis:true,move:{type:'plane',txt:'Núremberg a París, Air France directo 1h35. Sale 06:35, llega ~08:10. Los tres juntos.'},items:[
+   {t:'06:35',d:'~1h35',p:'Vuelo directo Núremberg a París.'},
+   {t:'Mañana',d:'~1h',p:'Dejar maletas en Pantin, línea 5 del metro al centro en ~25 min.'},
+   {t:'Mediodía',d:'~2h',p:'Torre Eiffel y la foto clásica desde Trocadéro. Subida a la torre con reserva.'},
+   {t:'Tarde',d:'~2h30',p:'Picnic en el Campo de Marte frente a la torre. Campos Elíseos hasta el Arco del Triunfo.'},
+   {t:'Noche',d:'~2h30',p:'Crucero por el Sena con cena a bordo al atardecer.'}],
+  book:'Torre Eiffel y crucero con cena: reservar online ya, sin reserva la cola come 2h.',
+  eat:'Cena a bordo del crucero (Bateaux Parisiens).',
+  cost:'Torre a la cima ~29 €/p. Crucero con cena ~70-90 €/p (o subir solo ~16 €/p y cenar en tierra).'},
+
+ {date:'19 jun',wd:'Viernes',city:'par',sis:true,items:[
+   {t:'09:00',d:'~3h',p:'Louvre a abrir, con reserva. Lo esencial: Gioconda, Venus, Victoria de Samotracia.'},
+   {t:'Mediodía',d:'~1h',p:'Jardín de las Tullerías, pegado al Louvre, para un respiro y almuerzo.'},
+   {t:'Tarde',d:'~2h30',p:'Île de la Cité: Notre Dame por fuera (reabierta) y la Sainte-Chapelle por dentro, por los vitrales.'},
+   {t:'Tarde',d:'~2h',p:'Barrio Latino: el Panteón y el Jardín de Luxemburgo, pegados. Papas con queso en Patate.'},
+   {t:'Noche',d:'~1h30',p:'Cena de comida típica a buen precio en el Barrio Latino.'}],
+  book:'Louvre y Sainte-Chapelle por horario. El Louvre cierra los martes.',
+  eat:'Patate, las papas con queso. Bistró del Barrio Latino para la cena.',
+  cost:'Louvre ~22 €/p. Sainte-Chapelle ~13 €/p. Panteón ~13 €/p.'},
+
+ {date:'20 jun',wd:'Sábado',city:'par',sis:true,items:[
+   {t:'08:30',d:'~45min',p:'RER A hasta Disneyland París, a las afueras. Salir temprano para ganar el día.'},
+   {t:'Día',d:'~9h',p:'Disneyland París completo: el parque principal (o los dos). Atracciones, desfile y shows.'},
+   {t:'Noche',d:'~45min',p:'Regreso a París. Cena tranquila cerca de Pantin.'}],
+  book:'Disneyland: entrada online por fecha, más barata y sin cola. Un parque ~70 €/p, dos ~95 €/p.',
+  cost:'Disneyland ~70-95 €/p. RER ida y vuelta ~16 €/p.'},
+
+ {date:'21 jun',wd:'Domingo',city:'par',sis:true,items:[
+   {t:'09:30',d:'~2h30',p:'Montmartre y el Sacré-Cœur, la plaza de los pintores (Place du Tertre).'},
+   {t:'Mediodía',d:'~1h30',p:'Palacio Garnier (la Ópera) por dentro, joya dorada. Almuerzo cerca.'},
+   {t:'Tarde',d:'~2h',p:'Terraza de las Galerías Lafayette (gratis, vista de París) y la cúpula. Compras.'},
+   {t:'Tarde',d:'~1h30',p:'Petit Palais (museo gratis, patio precioso) y bus anfibio por el Sena si hay ganas.'},
+   {t:'Noche',d:'~2h',p:'Moulin Rouge en Pigalle (show con reserva) o paseo nocturno si prefieren.'}],
+  book:'Palais Garnier ~15 €/p. Moulin Rouge se reserva con antelación y es caro.',
+  tip:'Aquí se despide Ángeles. Esta noche vuelve a Alemania para su clase del lunes; tú y tu mamá siguen a Ámsterdam mañana.',
+  cost:'Garnier ~15 €/p. Lafayette y Petit Palais gratis. Moulin Rouge opcional ~110 €/p con show.'},
+
+ {date:'22 jun',wd:'Lunes',city:'ams',sis:false,move:{type:'train',txt:'París a Ámsterdam, Eurostar directo 3h20 de centro a centro. Sale de Gare du Nord.'},items:[
+   {t:'Mañana',d:'~3h20',p:'Eurostar desde Gare du Nord a Ámsterdam. Dejar maletas.'},
+   {t:'13:00',d:'~2h',p:'Museo Van Gogh, la mayor colección del mundo. Entrada por horario.'},
+   {t:'Tarde',d:'~1h30',p:'Paseo en barco por los canales y los nueve callejones (De 9 Straatjes).'},
+   {t:'17:30',d:'~1h30',p:'Casa de Ana Frank a la franja reservada. Se entra solo por hora.'},
+   {t:'Noche',d:'~1h30',p:'Cena en el Jordaan y dormir, mañana salen a Venecia.'}],
+  book:'Van Gogh y Ana Frank: reservar YA y en horarios seguidos (están a ~15 min). Sin reserva no entran.',
+  tip:'Hoy Ángeles tiene clase en Alemania. En un día entra Van Gogh + Ana Frank + canales; el Rijksmuseum queda opcional si sobra tiempo.',
+  cost:'Eurostar ~100-135 €/p. Van Gogh ~20 €/p. Ana Frank ~16 €/p. Crucero ~18 €/p.'},
+
+ {date:'23 jun',wd:'Martes',city:'ven',sis:false,move:{type:'plane',txt:'Ámsterdam (Schiphol) a Venecia, directo ~1h45.'},items:[
+   {t:'Mañana',d:'~1h45',p:'Vuelo Ámsterdam a Venecia.'},
+   {t:'Tarde',d:'~1h',p:'Vaporetto desde el aeropuerto por la laguna, primera vista de Venecia desde el agua.'},
+   {t:'Tarde',d:'~2h',p:'Dejar maletas y perderse a pie hasta el Puente de Rialto.'},
+   {t:'Noche',d:'~1h30',p:'Cena de pasta veneciana junto a un canal.'}],
+  eat:'Pizza y pasta venecianas. Los cicchetti (tapas venecianas) en un bácaro.',
+  cost:'Vuelo ~80-130 €/p. Vaporetto del aeropuerto ~15 €/p.'},
+
+ {date:'24 jun',wd:'Miércoles',city:'ven',sis:false,items:[
+   {t:'09:00',d:'~2h30',p:'Plaza de San Marcos a primera hora, la Basílica y el Campanario por la vista.'},
+   {t:'Mediodía',d:'~1h30',p:'Palacio Ducal y el Puente de los Suspiros por dentro.'},
+   {t:'Tarde',d:'~3h',p:'Tour guiado por la isla y vaporetto a Murano o Burano (las casas de colores).'},
+   {t:'Noche',d:'~1h30',p:'Cena y góndola al atardecer si el presupuesto da.'}],
+  book:'Basílica de San Marcos y Palacio Ducal por horario, evitan la cola larga.',
+  cost:'Campanario ~10 €/p. Palacio Ducal ~30 €/p. Góndola ~90 € por bote (opcional).'},
+
+ {date:'25 jun',wd:'Jueves',city:'flo',sis:false,move:{type:'train',txt:'Venecia a Florencia, tren directo ~2h05.'},items:[
+   {t:'Mañana',d:'~2h05',p:'Tren Venecia a Florencia. Dejar maletas.'},
+   {t:'Mediodía',d:'~2h',p:'Catedral del Duomo y el Battistero. Subir a la cúpula de Brunelleschi (con reserva).'},
+   {t:'Tarde',d:'~2h30',p:'Ponte Vecchio, la Piazza della Signoria y la Galería de los Uffizi.'},
+   {t:'Noche',d:'~1h',p:'Atardecer en Piazzale Michelangelo, la mejor vista de Florencia.'}],
+  book:'Cúpula del Duomo y Uffizi por horario. La cúpula se agota, reservar ya.',
+  tip:'La Torre de Pisa queda a ~1h de Florencia, como pasadía si quieren un día extra en Toscana.',
+  cost:'Tren Venecia-Florencia ~25-45 €/p. Uffizi ~25 €/p. Cúpula ~20 €/p.'},
+
+ {date:'26 jun',wd:'Viernes',city:'rom',sis:false,move:{type:'train',txt:'Florencia a Roma, tren directo ~1h35.'},items:[
+   {t:'Mañana',d:'~1h35',p:'Tren Florencia a Roma. Dejar maletas.'},
+   {t:'Tarde',d:'~4h',p:'Coliseo con entrada por horario, más Foro Romano y Palatino con el mismo boleto.'},
+   {t:'Noche',d:'~2h30',p:'Trastevere, el barrio de las callejuelas, para cenar y pasear.'}],
+  book:'Coliseo: entrada con horario obligatoria, incluye Foro y Palatino 24h.',
+  eat:'Pizza al taglio y cacio e pepe. El gelato, en una gelateria artigianale.',
+  cost:'Tren Florencia-Roma ~20-40 €/p. Coliseo + Foro + Palatino ~18 €/p.'},
+
+ {date:'27 jun',wd:'Sábado',city:'rom',sis:false,items:[
+   {t:'08:00',d:'~4h',p:'Museos Vaticanos y Capilla Sixtina a abrir, con reserva. Luego la Basílica de San Pedro.'},
+   {t:'Tarde',d:'~3h',p:'Centro histórico a pie: Fontana di Trevi, Panteón y Piazza Navona.'},
+   {t:'Noche',d:'~2h',p:'Última cena romana y el último gelato.'}],
+  book:'Vaticano: reservar con antelación. Hombros y rodillas cubiertos para entrar.',
+  tip:'Dos días intensos: Coliseo ayer, Vaticano hoy. Gorra, agua y zapato cómodo, julio pega fuerte.',
+  cost:'Museos Vaticanos y Sixtina ~20 €/p. Panteón ~5 €/p.'},
+
+ {date:'28 jun',wd:'Domingo',city:'sev',sis:false,move:{type:'plane',txt:'Roma a Sevilla, directo ~2h44.'},items:[
+   {t:'Mañana',d:'~2h44',p:'Vuelo Roma a Sevilla.'},
+   {t:'Tarde',d:'~2h',p:'Te recibe la amiga de tu mamá, instalarse y primer paseo por Santa Cruz al fresco.'},
+   {t:'Noche',d:'~2h',p:'Tapas en Santa Cruz. Empieza la parte más tranquila del viaje.'}],
+  tip:'Ángeles sigue en Alemania. La semana de Sevilla es tú y tu mamá.',
+  cost:'Vuelo ~70-120 €/p. Alojamiento gratis, casa de la amiga.'},
+
+ {date:'29 jun',wd:'Lunes',city:'sev',sis:false,items:[
+   {t:'09:00',d:'~2h30',p:'Real Alcázar a abrir con reserva. Lo mejor de la ciudad, jardines de cine.'},
+   {t:'Mediodía',d:'~2h',p:'Catedral y subida a la Giralda por la rampa.'},
+   {t:'Atardecer',d:'~1h30',p:'Plaza de España al final del día, por la luz dorada. La mejor para fotos.'}],
+  book:'Alcázar por horario, primera hora para esquivar calor y colas.',
+  cost:'Alcázar ~14 €/p. Catedral y Giralda ~12 €/p.'},
+
+ {date:'30 jun',wd:'Martes',city:'sev',sis:false,items:[
+   {t:'Mañana',d:'~2h',p:'Triana al otro lado del río: su mercado y el ambiente flamenco real.'},
+   {t:'Tarde',d:'~1h30',p:'Las Setas (Metropol Parasol) y su mirador en lo alto.'},
+   {t:'Noche',d:'~1h30',p:'Tablao flamenco de verdad, no el de turistas.'}],
+  book:'Tablao bueno (Casa de la Memoria o Los Gallos): reservar el mismo día.',
+  cost:'Setas ~15 €/p. Tablao ~22-25 €/p con bebida.'},
+
+ {date:'1 jul',wd:'Miércoles',city:'sev',sis:false,spot:'cor',items:[
+   {t:'Opción A',d:'día',p:'AVE a Córdoba, 45 min. La Mezquita-Catedral, la judería y el puente romano.'},
+   {t:'Opción B',d:'día',p:'Día lento en Sevilla: Parque de María Luisa, piscina y compras.'},
+   {t:'Tarde',d:'~2h',p:'Lo que el cuerpo y el ánimo pidan.'}],
+  tip:'Córdoba es la mejor escapada desde Sevilla, pero suma ~1h30 de tren. Si la semana cansó, quédense.',
+  cost:'AVE a Córdoba ~40-50 €/p ida y vuelta. Mezquita ~13 €/p. Quedarse: gratis.'},
+
+ {date:'2 jul',wd:'Jueves',city:'sev',sis:false,items:[
+   {t:'Mañana',d:'~2h',p:'Parque de María Luisa con calma, a la sombra.'},
+   {t:'Tarde',d:'~2h',p:'Santa Cruz sin prisa y compras de recuerdos.'},
+   {t:'Noche',d:'~2h',p:'Cena con la amiga de tu mamá.'}],
+  tip:'Día para bajar el ritmo. Vienen de Italia fuerte.',
+  cost:'Día barato, casi todo gratis.'},
+
+ {date:'3 jul',wd:'Viernes',city:'sev',sis:false,items:[
+   {t:'Opción',d:'día',p:'Escapada a Cádiz en tren (1h40): playa, casco antiguo y la Caleta. O día de piscina.'},
+   {t:'Tarde',d:'~2h',p:'Vida sevillana sin agenda apretada.'},
+   {t:'Noche',d:'~2h',p:'Tapas por el centro.'}],
+  tip:'Segundo día flexible. Cádiz si quieren mar, o descanso si el cuerpo lo pide.',
+  cost:'Tren a Cádiz ~35 €/p ida y vuelta (opcional).'},
+
+ {date:'4 jul',wd:'Sábado',city:'sev',sis:false,items:[
+   {t:'Mañana',d:'~2h',p:'Lo que haya quedado pendiente de Sevilla.'},
+   {t:'Tarde',d:'~2h',p:'Despedida de la amiga de tu mamá y compras finales.'},
+   {t:'Noche',d:'~1h',p:'Equipaje listo, check-in online del vuelo de mañana.'}],
+  cost:'Día tranquilo.'},
+
+ {date:'5 jul',wd:'Domingo',city:'vie',sis:true,move:{type:'plane',txt:'Sevilla a Viena, suele tener una escala (Madrid o Barcelona), ~5-7h total. Ángeles llega desde Alemania y se reúne aquí.'},items:[
+   {t:'Mañana',d:'~5-7h',p:'Vuelo Sevilla a Viena. Ángeles viaja desde Alemania y se reúne con ustedes.'},
+   {t:'Tarde',d:'~2h',p:'Catedral de San Esteban, las calles Graben y Kärntner.'},
+   {t:'Noche',d:'~1h30',p:'Café vienés con Sachertorte en el Café Central o el Sacher.'}],
+  tip:'Vuelven a estar los tres juntos. Ángeles ya está libre de clases.',
+  cost:'Vuelo ~120-200 €/p (con escala). Torre de San Esteban ~6 €/p.'},
+
+ {date:'6 jul',wd:'Lunes',city:'vie',sis:true,items:[
+   {t:'09:00',d:'~3h',p:'Palacio de Schönbrunn a abrir, con turno. Jardines gratis y subir a la Gloriette.'},
+   {t:'Mediodía',d:'~1h30',p:'Mercado Naschmarkt, puestos y almuerzo callejero.'},
+   {t:'Tarde',d:'~2h30',p:'Hofburg (complejo imperial) y los aposentos de Sisi. Parlamento y Ayuntamiento por fuera.'},
+   {t:'Noche',d:'~1h',p:'Paseo por el centro histórico.'}],
+  book:'Schönbrunn (Grand Tour) y Hofburg/Sisi por horario. El Sisi Ticket combina los dos.',
+  cost:'Schönbrunn ~26 €/p. Hofburg/Sisi ~17 €/p.'},
+
+ {date:'7 jul',wd:'Martes',city:'pra',sis:true,move:{type:'train',txt:'Viena a Praga, tren directo ~4h, con paisaje.'},items:[
+   {t:'Mañana',d:'~4h',p:'Tren Viena a Praga. Dejar maletas.'},
+   {t:'Tarde',d:'~2h30',p:'Puente de Carlos, la Ciudad Vieja y el reloj astronómico.'},
+   {t:'Noche',d:'~1h30',p:'Cena checa y cerveza, de las mejores y más baratas de Europa.'}],
+  tip:'Praga encaja barata entre Viena y Alemania. Si cansa, van directo a Núremberg.',
+  cost:'Tren Viena-Praga ~30-50 €/p. Comida y cerveza muy baratas.'},
+
+ {date:'8 jul',wd:'Miércoles',city:'nbg',sis:true,move:{type:'train',txt:'Praga a Núremberg, tren directo ~3h30.'},items:[
+   {t:'Mañana',d:'~3h30',p:'Tren Praga a Núremberg. Reencuentro con la casa y la maleta grande.'},
+   {t:'Tarde',d:'~2h',p:'Descanso real. Después de tres semanas de movimiento, hoy nada turístico.'},
+   {t:'Noche',d:'~2h',p:'Cena en familia, sin reloj.'}],
+  tip:'El cierre en Alemania es para descansar y estar con Ángeles. Ritmo lento.',
+  cost:'Tren Praga-Núremberg ~30-50 €/p.'},
+
+ {date:'9 jul',wd:'Jueves',city:'nbg',sis:true,items:[
+   {t:'Todo el día',d:'libre',p:'Descanso real con la familia. Sin agenda turística.'},
+   {t:'Tarde',d:'~2h',p:'Lo pendiente del casco viejo de Núremberg, con calma.'}],
+  tip:'Día vacío a propósito. El viaje lo necesita justo aquí.',
+  cost:'Cero.'},
+
+ {date:'10 jul',wd:'Viernes',city:'nbg',sis:true,items:[
+   {t:'Opción A',d:'día',p:'Pasadía a Múnich (1h en tren) con Ángeles: Marienplatz, el Rathaus y el Parque Olímpico. Memorial de Dachau de mañana.'},
+   {t:'Opción B',d:'día',p:'Lo que quedó pendiente de Núremberg, con calma.'},
+   {t:'Tarde',d:'~2h',p:'Cerveza bávara en una Biergarten si van a Múnich.'}],
+  tip:'Dachau es duro pero importante. Si prefieren cerrar suave, Múnich solo o Núremberg.',
+  cost:'Tren a Múnich ~30 €/p ida y vuelta o Bayern-Ticket. Dachau gratis.'},
+
+ {date:'11 jul',wd:'Sábado',city:'nbg',sis:true,items:[
+   {t:'Mañana',d:'~2h',p:'Compras finales, regalos y mercado.'},
+   {t:'Tarde',d:'~2h',p:'Vida local con Ángeles.'},
+   {t:'Noche',d:'~2h',p:'Cena en familia.'}],
+  cost:'Lo que sumen los regalos.'},
+
+ {date:'12 jul',wd:'Domingo',city:'nbg',sis:true,items:[
+   {t:'Mañana',d:'~2h',p:'Paseo suave, domingo tranquilo.'},
+   {t:'Tarde',d:'~1h30',p:'Empezar a cerrar maletas, reorganizar la grande.'}],
+  cost:'Cero.'},
+
+ {date:'13 jul',wd:'Lunes',city:'nbg',sis:true,items:[
+   {t:'Día',d:'~3h',p:'Último día completo. Despedidas y vueltas pendientes.'},
+   {t:'Tarde',d:'~1h30',p:'Organizar el equipaje definitivo.'},
+   {t:'Noche',d:'~30min',p:'Confirmar el vuelo de regreso, check-in online.'}],
+  cost:'Cero.'},
+
+ {date:'14 jul',wd:'Martes',city:'nbg',sis:true,move:{type:'plane',txt:'Núremberg a Santo Domingo. Fin del viaje.'},items:[
+   {t:'Mañana',d:'~1h',p:'Vuelo de regreso Núremberg a Santo Domingo.'},
+   {t:'Fin',d:'',p:'Fin del viaje. 30 días, 7 países, un solo bucle.'}]}
+];
+
+var W=680,H=430;
+var svg = d3.select('#eu-map').append('svg').attr('viewBox','0 0 '+W+' '+H).attr('width','100%').attr('role','img').attr('aria-label','Mapa de Europa con la ruta del viaje y la posicion del dia');
+
+var bbox = {type:'Feature',geometry:{type:'Polygon',coordinates:[[[-10,35.5],[19,35.5],[19,55],[-10,55],[-10,35.5]]]}};
+var projection = d3.geoMercator().fitExtent([[14,14],[W-14,H-14]],bbox);
+var geoPath = d3.geoPath(projection);
+function P(k){var c=cities[k];return projection([c.lon,c.lat]);}
+
+var gZoom=svg.append('g');
+var gLand=gZoom.append('g'), gRoute=gZoom.append('g'), gCity=gZoom.append('g'), gSpot=gZoom.append('g'), gPos=gZoom.append('g');
+
+var line=d3.line();
+var faint=gRoute.append('path').attr('d',line(stops.map(P))).attr('fill','none').attr('stroke',routeFaint).attr('stroke-width',1.4).attr('stroke-dasharray','4 4');
+var progress=gRoute.append('path').attr('fill','none').attr('stroke',gold).attr('stroke-width',2.6).attr('stroke-linejoin','round').attr('stroke-linecap','round');
+
+Object.keys(cities).forEach(function(k){
+ var c=cities[k],p=P(k);
+ gCity.append('circle').attr('cx',p[0]).attr('cy',p[1]).attr('r',4.5).attr('fill',c.color).attr('stroke',halo).attr('stroke-width',1.5);
+ gCity.append('text').attr('x',p[0]+c.dx).attr('y',p[1]+c.dy).attr('text-anchor',c.anchor).attr('font-size',11).attr('font-family','inherit').attr('fill',labelFill).text(c.name);
+});
+
+Object.keys(spots).forEach(function(k){
+ var s=spots[k],p=projection([s.lon,s.lat]);
+ var op=s.opt?0.5:0.85;
+ gSpot.append('circle').attr('cx',p[0]).attr('cy',p[1]).attr('r',3).attr('fill',halo).attr('stroke',labelFill).attr('stroke-width',1.2).attr('stroke-dasharray',s.opt?'2 1.5':null).attr('opacity',op);
+ gSpot.append('text').attr('x',p[0]).attr('y',p[1]-6).attr('text-anchor','middle').attr('font-size',9).attr('font-family','inherit').attr('fill',labelFill).attr('opacity',op).text(s.name+(s.opt?' (opc.)':''));
+});
+
+var excLine=gPos.append('path').attr('fill','none').attr('stroke',gold).attr('stroke-width',1.6).attr('stroke-dasharray','3 3').style('vector-effect','non-scaling-stroke').attr('opacity',0);
+var ring=gPos.append('circle').attr('class','pulse-ring').attr('r',7).attr('fill','none').attr('stroke',gold).attr('stroke-width',2).attr('opacity',0.7).style('transition','cx .8s ease, cy .8s ease');
+var dot=gPos.append('circle').attr('r',7).attr('fill',gold).attr('stroke',halo).attr('stroke-width',3).style('transition','cx .8s ease, cy .8s ease');
+
+var zoom=d3.zoom().scaleExtent([1,14]).translateExtent([[0,0],[W,H]]).on('zoom',function(ev){
+ var k=ev.transform.k;
+ gZoom.attr('transform',ev.transform);
+ faint.attr('stroke-width',1.4/k).attr('stroke-dasharray',(4/k)+' '+(4/k));
+ progress.attr('stroke-width',2.6/k);
+ gCity.selectAll('circle').attr('r',4.5/k).attr('stroke-width',1.5/k);
+ gCity.selectAll('text').attr('font-size',11/k);
+ gSpot.selectAll('circle').attr('r',3/k).attr('stroke-width',1.2/k);
+ gSpot.selectAll('text').attr('font-size',9/k);
+ gLand.selectAll('path').attr('stroke-width',0.6/k);
+ dot.attr('r',7/k).attr('stroke-width',3/k);
+ ring.attr('r',7/k).attr('stroke-width',2/k);
+});
+svg.call(zoom).on('dblclick.zoom',null).style('cursor','grab');
+svg.on('mousedown.cur',function(){svg.style('cursor','grabbing');}).on('mouseup.cur',function(){svg.style('cursor','grab');});
+document.getElementById('z-in').onclick=function(){svg.transition().duration(250).call(zoom.scaleBy,1.6);};
+document.getElementById('z-out').onclick=function(){svg.transition().duration(250).call(zoom.scaleBy,1/1.6);};
+document.getElementById('z-reset').onclick=function(){svg.transition().duration(300).call(zoom.transform,d3.zoomIdentity);};
+
+d3.json('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json').then(function(topo){
+ var feats=topojson.feature(topo,topo.objects.countries).features;
+ var visited={Germany:1,France:1,Netherlands:1,Spain:1,Italy:1,Austria:1,Czechia:1,'Czech Republic':1};
+ gLand.selectAll('path').data(feats).join('path').attr('d',geoPath).attr('fill',function(d){return visited[d.properties.name]?visitFill:landFill;}).attr('stroke',landStroke).attr('stroke-width',0.6);
+}).catch(function(){});
+
+var SVG_PLAY='<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><polygon points="8,5 19,12 8,19"></polygon></svg>';
+var SVG_PAUSE='<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="7" y="5" width="3.5" height="14"></rect><rect x="13.5" y="5" width="3.5" height="14"></rect></svg>';
+
+var counter=document.getElementById('d-counter');
+var slider=document.getElementById('slider');
+var cityEl=document.getElementById('d-city');
+var countryEl=document.getElementById('d-country');
+var whoEl=document.getElementById('d-who');
+var dateEl=document.getElementById('d-date');
+var dotEl=document.getElementById('d-dot');
+var moveEl=document.getElementById('d-move');
+var itemsEl=document.getElementById('d-items');
+var metaEl=document.getElementById('d-meta');
+var ticksEl=document.getElementById('ticks');
+var legendEl=document.getElementById('legend');
+var playBtn=document.getElementById('btn-play');
+var LAST=days.length-1;
+var cur=0,timer=null,ticks=[];
+playBtn.innerHTML=SVG_PLAY;
+
+days.forEach(function(d,idx){
+ var t=document.createElement('div');
+ t.style.cssText='flex:1;height:8px;border-radius:2px;cursor:pointer;background:'+cities[d.city].color+';opacity:.4;';
+ t.title=d.date;
+ t.addEventListener('click',function(){stop();render(idx);});
+ ticksEl.appendChild(t);ticks.push(t);
+});
+
+[['nbg',0],['par',3],['ams',7],['ven',8],['flo',10],['rom',11],['sev',13],['vie',20],['pra',22]].forEach(function(o){
+ var c=cities[o[0]];
+ var b=document.createElement('button');
+ b.style.cssText='display:flex;align-items:center;gap:6px;border:0.5px solid var(--color-border-tertiary);background:transparent;border-radius:var(--border-radius-md);padding:4px 9px;cursor:pointer;font-size:12px;height:auto;';
+ b.innerHTML='<span style="width:9px;height:9px;border-radius:50%;background:'+c.color+';display:inline-block;"></span><span>'+c.name+'</span>';
+ b.addEventListener('click',function(){stop();render(o[1]);});
+ legendEl.appendChild(b);
+});
+
+function stopIndexFor(i){var s=0;arrivals.forEach(function(a){if(i>=a[0])s=a[1];});return s;}
+
+function metaRow(label,color,text){
+ return '<div style="display:flex;gap:12px;align-items:baseline;"><span style="min-width:74px;font-size:11px;font-weight:600;color:'+color+';text-transform:uppercase;letter-spacing:.03em;">'+label+'</span><span style="font-size:13px;color:var(--color-text-secondary);">'+text+'</span></div>';
+}
+
+function render(i){
+ cur=i;var day=days[i];var si=stopIndexFor(i);var key=stops[si];var p=P(key);var c=cities[key];
+ var sp=day.spot?spots[day.spot]:null;
+ var pos=sp?projection([sp.lon,sp.lat]):p;
+ dot.attr('cx',pos[0]).attr('cy',pos[1]);
+ ring.attr('cx',pos[0]).attr('cy',pos[1]);
+ if(sp){excLine.attr('d',line([P(sp.base),pos])).attr('opacity',0.85);}else{excLine.attr('d',null).attr('opacity',0);}
+ var pts=stops.slice(0,si+1).map(P);
+ progress.attr('d',pts.length>1?line(pts):null);
+ counter.textContent='Día '+(i+1)+' de '+days.length;
+ slider.value=i;
+ cityEl.textContent=sp?sp.name:c.name;
+ countryEl.textContent=c.country;
+ if(day.sis){whoEl.textContent='Con Ángeles';whoEl.style.background='rgba(200,151,59,.18)';whoEl.style.color=gold;}
+ else{whoEl.textContent='Tú y tu mamá';whoEl.style.background='var(--color-background-secondary)';whoEl.style.color='var(--color-text-secondary)';}
+ dateEl.textContent=day.date+' · '+day.wd;
+ dotEl.style.background=cities[day.city].color;
+ if(day.move){moveEl.style.display='block';moveEl.innerHTML='<b style="color:var(--color-text-primary);">Traslado · '+(day.move.type==='train'?'tren':'vuelo')+'.</b> '+day.move.txt;}else{moveEl.style.display='none';}
+ itemsEl.innerHTML=day.items.map(function(it){
+   var dur=it.d?' <span style="color:var(--color-text-secondary);font-size:12px;white-space:nowrap;">· '+it.d+'</span>':'';
+   return '<div style="display:flex;gap:12px;align-items:baseline;"><span style="min-width:88px;font-size:12px;font-weight:500;color:var(--color-text-secondary);">'+it.t+'</span><span style="font-size:14px;color:var(--color-text-primary);">'+it.p+dur+'</span></div>';
+ }).join('');
+ var meta='';
+ if(sp){meta+=metaRow(sp.opt?'Opcional':'Excursión',gold,'Día a '+sp.name+'. Base en '+cities[sp.base].name+'.');}
+ if(day.book){meta+=metaRow('Reserva','#d9534f',day.book);}
+ if(day.eat){meta+=metaRow('Comer','#3d9970',day.eat);}
+ if(day.tip){meta+=metaRow('Tip','var(--color-text-secondary)',day.tip);}
+ if(day.cost){meta+=metaRow('Costo','var(--color-text-secondary)',day.cost);}
+ metaEl.innerHTML=meta?('<div style="height:1px;background:var(--color-border-tertiary);margin:2px 0 2px;"></div>'+meta):'';
+ ticks.forEach(function(t,idx){t.style.opacity=idx===i?'1':'.4';t.style.height=idx===i?'13px':'8px';});
+}
+
+function play(){if(timer)return;if(cur>=LAST)render(0);playBtn.innerHTML=SVG_PAUSE;playBtn.setAttribute('aria-label','Pausar');timer=setInterval(function(){if(cur>=LAST){stop();return;}render(cur+1);},1500);}
+function stop(){if(timer){clearInterval(timer);timer=null;}playBtn.innerHTML=SVG_PLAY;playBtn.setAttribute('aria-label','Reproducir');}
+playBtn.onclick=function(){timer?stop():play();};
+document.getElementById('btn-prev').onclick=function(){stop();render(Math.max(0,cur-1));};
+document.getElementById('btn-next').onclick=function(){stop();render(Math.min(LAST,cur+1));};
+slider.oninput=function(){stop();render(+slider.value);};
+render(0);
+})();
+</script>
+</body>
+</html>
